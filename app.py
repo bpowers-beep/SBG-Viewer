@@ -58,7 +58,7 @@ st.markdown("""
     .badge-ct { background-color: #ffc107; color: #212529; } /* Yellow */
     .badge-ts { background-color: #fd7e14; } /* Orange */
     .badge-ne { background-color: #dc3545; } /* Red */
-    .badge-js { background-color: #6c757d; } /* Gray */
+    .badge-js { background-color: #ec4899; } /* Pink background for JS Badge */
     .badge-num { background-color: #17a2b8; } /* Teal */
 </style>
 """, unsafe_allow_html=True)
@@ -182,11 +182,11 @@ else:
             "CT": ("🟡 Close to Target (CT)", "badge-ct", "#ffc107"),
             "TS": ("🟠 Target Support (TS)", "badge-ts", "#fd7e14"),
             "NE": ("🔴 No Evidence (NE)", "badge-ne", "#dc3545"),
-            "JS": ("⚪ Just Starting (JS)", "badge-js", "#6c757d")
+            "JS": ("Just Starting (JS)", "badge-js", "#ec4899") # Clean text, no heart
         }
         
         # Priority mapping for dynamic color sorting (RT top, NE bottom)
-        priority_map = {"RT": 1, "CT": 2, "TS": 3, "NE": 4, "JS": 5, "No Code": 6}
+        priority_map = {"RT": 1, "CT": 2, "TS": 3, "JS": 4, "NE": 5, "No Code": 6}
 
         def render_cards_grid(items_list):
             if not items_list:
@@ -232,7 +232,7 @@ else:
             
             if t1_items or t2_items or t3_items:
                 latest_mark = cat_scores[-1] if cat_scores else "No Code"
-                badge_info = color_map.get(latest_mark, ("In Progress", "badge-js", "#6c757d"))
+                badge_info = color_map.get(latest_mark, ("In Progress", "badge-js", "#ec4899"))
                 sort_rank = priority_map.get(latest_mark, 6)
                 
                 compiled_cards.append({
@@ -244,7 +244,7 @@ else:
                     "t3_items": t3_items
                 })
         
-        # Reorders cards on the fly by rank (Green -> Yellow -> Orange -> Red)
+        # Reorders cards on the fly by rank (Green -> Yellow -> Orange -> Pink -> Red)
         compiled_cards = sorted(compiled_cards, key=lambda k: k["rank"])
         
         # Render the sorted deck into the two-column display layout
