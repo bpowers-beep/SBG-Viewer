@@ -1,8 +1,11 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import csv
+import io
 
-st.set_page_config(page_title="SBG Conferencing Portal", layout="wide")
+# Updated to include the target/bullseye favicon for the browser tab and toolbar
+st.set_page_config(page_title="SBG Conferencing Portal", page_icon="🎯", layout="wide")
 
 # Custom CSS injected directly to build premium cards and the highlighted metric circle
 st.markdown("""
@@ -75,8 +78,28 @@ with st.sidebar:
     if file:
         st.session_state.uploaded_file = file
 
-if st.session_state.uploaded_file is not None:
-    df = pd.read_csv(st.session_state.uploaded_file, header=None)
+if st.session_state.uploaded_file is None:
+    st.info("👋 Welcome! Please upload your Edsby Gradebook CSV file in the left sidebar to begin.")
+else:
+    # Read using python's native csv engine to bypass row structure variant errors
+    try:
+        file_bytes = st.session_state.uploaded_file.getvalue()
+        file_text = file_bytes.decode('utf-8', errors='ignore')
+        
+        raw_rows = []
+        reader = csv.reader(io.StringIO(file_text))
+        for row in reader:
+            raw_rows.append(row)
+            
+        # Pad shorter lines dynamically to ensure full rectangular data integrity
+        max_cols = max(len(r) for r in raw_rows)
+        sanitized_rows = [r + [''] * (max_cols - len(r)) for r in raw_rows]
+        
+        # Build pandas DataFrame securely
+        df = pd.DataFrame(sanitized_rows)
+    except Exception as parse_err:
+        st.error(f"Error parsing raw CSV records cleanly: {parse_err}")
+        st.stop()
     
     assignment_names = df.iloc[0]          
     standards_row = df.iloc[2]             
@@ -89,7 +112,7 @@ if st.session_state.uploaded_file is not None:
         first_name_idx = row_0_list.index('First Name')
         last_name_idx = row_0_list.index('Last Name')
     except ValueError as e:
-        st.error(f"Missing required columns: {e}")
+        st.error(f"Missing required columns (Verify row 0 names like 'Student ID', 'Overall Average'): {e}")
         st.stop()
         
     t1_marker = 'Trimester 1 2025-26'
@@ -108,7 +131,7 @@ if st.session_state.uploaded_file is not None:
         students_df.iloc[:, last_name_idx].astype(str).str.strip()
     )
 
-    meta_indices = [0, first_name_idx, last_name_idx, row_0_list.index('Edsby ID'), student_id_idx, overall_avg_idx]
+    meta_indices = [0, first_name_idx, last_name_idx, row_0_list.index('Edsby ID') if 'Edsby ID' in row_0_list else -1, student_id_idx, overall_avg_idx]
     
     standards_dict = {}
     for idx in range(len(df.columns)):
@@ -145,7 +168,6 @@ if st.session_state.uploaded_file is not None:
             st.markdown(f"## 👤 {s_name}")
             st.write(f"**Student ID Number:** `{st.session_state.current_student}`")
         with c2:
-            # Renders inside our custom highlighted box now!
             st.metric(label="Overall Grade Average", value=f"{s_avg}%")
             
         if st.button("🔄 Next Student / Reset Terminal", type="primary"):
@@ -162,6 +184,9 @@ if st.session_state.uploaded_file is not None:
             "NE": ("🔴 No Evidence (NE)", "badge-ne", "#dc3545"),
             "JS": ("⚪ Just Starting (JS)", "badge-js", "#6c757d")
         }
+        
+        # Priority mapping for dynamic color sorting (RT top, NE bottom)
+        priority_map = {"RT": 1, "CT": 2, "TS": 3, "NE": 4, "JS": 5, "No Code": 6}
 
         def render_cards_grid(items_list):
             if not items_list:
@@ -179,16 +204,18 @@ if st.session_state.uploaded_file is not None:
                     """, unsafe_allow_html=True)
 
         standard_categories = list(standards_dict.keys())
-        grid_cols = st.columns(2)
         
-        for index, standard_cat in enumerate(standard_categories):
+        # Gathering all card structures into an organized array first to sort them properly
+        compiled_cards = []
+        
+        for standard_cat in standard_categories:
             assignments = standards_dict[standard_cat]
             cat_scores = []
             t1_items, t2_items, t3_items = [], [], []
             
             for idx, asm_name in assignments:
                 raw_grade = str(student_row.iloc[idx]).strip()
-                if raw_grade and raw_grade != 'nan':
+                if raw_grade and raw_grade != 'nan' and raw_grade != '':
                     cfg = color_map.get(raw_grade, (f"Mark: {raw_grade}", "badge-num", "#17a2b8"))
                     item_data = {
                         "name": asm_name,
@@ -206,22 +233,38 @@ if st.session_state.uploaded_file is not None:
             if t1_items or t2_items or t3_items:
                 latest_mark = cat_scores[-1] if cat_scores else "No Code"
                 badge_info = color_map.get(latest_mark, ("In Progress", "badge-js", "#6c757d"))
+                sort_rank = priority_map.get(latest_mark, 6)
                 
-                target_grid_col = grid_cols[index % 2]
+                compiled_cards.append({
+                    "standard_cat": standard_cat,
+                    "badge_info": badge_info,
+                    "rank": sort_rank,
+                    "t1_items": t1_items,
+                    "t2_items": t2_items,
+                    "t3_items": t3_items
+                })
+        
+        # Reorders cards on the fly by rank (Green -> Yellow -> Orange -> Red)
+        compiled_cards = sorted(compiled_cards, key=lambda k: k["rank"])
+        
+        # Render the sorted deck into the two-column display layout
+        grid_cols = st.columns(2)
+        for index, card in enumerate(compiled_cards):
+            target_grid_col = grid_cols[index % 2]
+            
+            with target_grid_col:
+                st.markdown(f"""
+                <div class="standard-card" style="border-top-color: {card['badge_info'][2]}; margin-bottom: 5px;">
+                    <span style="font-size: 1.15rem; font-weight: bold; color: #1e293b;">📘 {card['standard_cat']}</span><br/>
+                    <span style="font-size: 0.9rem; color: #64748b;">Current Status: </span><strong>{card['badge_info'][0]}</strong>
+                </div>
+                """, unsafe_allow_html=True)
                 
-                with target_grid_col:
-                    st.markdown(f"""
-                    <div class="standard-card" style="border-top-color: {badge_info[2]}; margin-bottom: 5px;">
-                        <span style="font-size: 1.15rem; font-weight: bold; color: #1e293b;">📘 {standard_cat}</span><br/>
-                        <span style="font-size: 0.9rem; color: #64748b;">Current Status: </span><strong>{badge_info[0]}</strong>
-                    </div>
-                    """, unsafe_allow_html=True)
-                    
-                    with st.expander("🔍 View Trimester Breakdown"):
-                        st.markdown(f"**Evidence points for: `{standard_cat}`**")
-                        tab1, tab2, tab3 = st.tabs(["Tri 1", "Tri 2", "Tri 3"])
-                        with tab1: render_cards_grid(t1_items)
-                        with tab2: render_cards_grid(t2_items)
-                        with tab3: render_cards_grid(t3_items)
-                    
-                    st.write("")
+                with st.expander("🔍 View Trimester Breakdown"):
+                    st.markdown(f"**Evidence points for: `{card['standard_cat']}`**")
+                    tab1, tab2, tab3 = st.tabs(["Tri 1", "Tri 2", "Tri 3"])
+                    with tab1: render_cards_grid(card['t1_items'])
+                    with tab2: render_cards_grid(card['t2_items'])
+                    with tab3: render_cards_grid(card['t3_items'])
+                
+                st.write("")
