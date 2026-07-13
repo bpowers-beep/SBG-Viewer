@@ -26,6 +26,20 @@ st.markdown("""
         display: inline-block;
     }
     
+    /* SCI-FI SCIENCE MULTICOLOR GRADIENT TEXT FOR STUDENT NAME */
+    .science-name {
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 3.2rem;
+        font-weight: 900;
+        background: linear-gradient(45deg, #1d4ed8, #7e22ce, #ec4899, #f43f5e, #f97316);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        letter-spacing: -1px;
+        margin-bottom: 0px;
+        padding-bottom: 0px;
+        display: inline-block;
+    }
+    
     /* Styling for the main outer standard category cards */
     .standard-card {
         background-color: #ffffff;
@@ -165,7 +179,8 @@ else:
         
         c1, c2 = st.columns([3, 1])
         with c1:
-            st.markdown(f"## 👤 {s_name}")
+            # Replaced the icon with the custom multicolor scientific gradient class
+            st.markdown(f'<div class="science-name">{s_name}</div>', unsafe_allow_html=True)
             st.write(f"**Student ID Number:** `{st.session_state.current_student}`")
         with c2:
             st.metric(label="Overall Grade Average", value=f"{s_avg}%")
@@ -182,7 +197,7 @@ else:
             "CT": ("🟡 Close to Target (CT)", "badge-ct", "#ffc107"),
             "TS": ("🟠 Target Support (TS)", "badge-ts", "#fd7e14"),
             "NE": ("🔴 No Evidence (NE)", "badge-ne", "#dc3545"),
-            "JS": ("Just Starting (JS)", "badge-js", "#ec4899") # Clean text, no heart
+            "JS": ("Just Starting (JS)", "badge-js", "#ec4899")
         }
         
         # Priority mapping for dynamic color sorting (RT top, NE bottom)
